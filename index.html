@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Sổ liên hệ Facebook</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 "Segoe UI",sans-serif;background:#f3f5f8;color:#1d2433}
+main{max-width:1200px;margin:auto;padding:16px;display:grid;gap:16px;grid-template-columns:minmax(0,1fr) 360px}
+@media(max-width:860px){main{grid-template-columns:1fr}}
+section{background:#fff;border-radius:10px;padding:14px;margin-bottom:16px}h2{font-size:16px;margin:0 0 10px}
+input,select,textarea,button{font:inherit;padding:7px 10px;border:1px solid #cdd4df;border-radius:7px;background:#fff;color:inherit}
+textarea{width:100%}button{cursor:pointer}button.chinh{background:#1866d6;border-color:#1866d6;color:#fff}
+.hang{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px;align-items:center}.hang input[type=text]{flex:1;min-width:140px}
+.the{border-top:1px solid #e6e9ef;padding:9px 0}.the.xong{opacity:.5}.the.dang{background:#eaf2fd;box-shadow:inset 3px 0 #1866d6;padding-left:8px}.moi{color:#b26a00;font-weight:600}button.chon{background:#1d2433;border-color:#1d2433;color:#fff}button.ke{background:#12855a;border-color:#12855a;color:#fff}
+.nhan{font-size:12px;padding:2px 8px;border-radius:20px;color:#fff}.k0{background:#1866d6}.k1{background:#b26a00}.k2{background:#12855a}
+small{color:#68728a}#xem{max-width:100%;max-height:180px;display:block;margin:8px 0}[hidden]{display:none!important}#dn{max-width:320px;margin:60px auto;display:grid;gap:10px;background:#fff;padding:18px;border-radius:10px}#thanh{max-width:1200px;margin:10px auto 0;padding:0 16px}#bao{z-index:9;position:fixed;left:50%;bottom:20px;translate:-50%;background:#1d2433;color:#fff;padding:8px 16px;border-radius:8px;display:none}
+</style></head><body>
+<form id="dn" hidden><h2>Đăng nhập</h2><input id="dnTen" placeholder="Tên của bạn" autocomplete="username"><input id="dnMk" type="password" placeholder="Mã đăng nhập" autocomplete="current-password"><button class="chinh">Vào sổ</button></form>
+<div id="thanh" class="hang" hidden><b id="aiDay"></b><button id="taiLai">Tải lại</button><button id="thoat">Đăng xuất</button></div>
+<main>
+<div>
+<section>
+  <h2>Thêm người</h2>
+  <div class="hang"><input type="text" id="ten" placeholder="Tên gọi"><input type="text" id="link" placeholder="Dán link Facebook"></div>
+  <div class="hang" id="xh"><span>Xưng hô:</span></div>
+  <div class="hang"><small id="xhGhi">Gõ tên hoặc dán link, máy đoán được thì tự chọn.</small></div>
+  <div class="hang"><select id="nhom"></select><input type="text" id="ghi" placeholder="Ghi chú (mua gì, cung cấp gì...)"><button class="chinh" id="them">Lưu</button></div>
+</section>
+<section>
+  <div class="hang"><select id="loc"></select><input type="text" id="tim" placeholder="Tìm tên, ghi chú"><b id="dem"></b></div>
+  <div id="ds"></div>
+</section>
+<section>
+  <div class="hang"><button id="xuat">Tải bản sao lưu</button><label>Nạp lại: <input type="file" id="nap" accept=".json"></label></div>
+  <small>Danh sách nằm trong trình duyệt này. Xoá dữ liệu trình duyệt là mất, nên thỉnh thoảng bấm tải bản sao lưu.</small>
+</section>
+</div>
+<div>
+<section>
+  <h2>Soạn tin</h2>
+  <textarea id="tin" rows="8" placeholder="Chào {ten}, ..."></textarea>
+  <small>Gõ {ten} để tự thay bằng xưng hô + tên từng người, ví dụ "chị Lan".</small>
+  <div class="hang"><label>Không nhắc lại trong <input type="number" id="cach" min="0" style="width:70px"> ngày</label></div>
+  <div class="hang"><input type="file" id="anh" accept="image/*"></div>
+  <img id="xem" alt="" hidden>
+  <button id="chepAnh" hidden>② Chép ảnh</button>
+  <p><small>Cách gửi: chọn nhóm ở bên trái → bấm <b>① Chép chữ &amp; mở chat</b> ở từng người → Ctrl+V trong ô chat. Có ảnh thì quay lại bấm ②, rồi Ctrl+V tiếp. Anh đọc lại và tự bấm gửi, rồi quay lại bấm <b>✓ Gửi xong, người kế</b>: trang đánh dấu, chép tin và mở chat người tiếp theo.</small></p>
+  <button id="dotMoi">Bắt đầu đợt gửi mới (bỏ hết dấu đã gửi)</button>
+</section>
+</div>
+</main>
+<div id="bao"></div>
+<script>
+// Để trống: sổ chạy một mình trên máy này. Điền link Apps Script (.../exec): dùng chung, có đăng nhập.
+var MAY_CHU = '';
+var NHOM = ['Khách lẻ', 'Đối tác / NCC', 'Bạn bè'], KHOA = 'solienhe_v1';
+var $ = function (id) { return document.getElementById(id); };
+var DS = MAY_CHU ? [] : JSON.parse(localStorage.getItem(KHOA) || '[]'), ANH = null;
+var TK = JSON.parse(localStorage.getItem(KHOA + '_tk') || 'null'), LA_CHU = !MAY_CHU;
+function goiMay(du) {
+  return fetch(MAY_CHU, { method: 'POST', body: JSON.stringify(Object.assign({}, du, TK)) }).then(function (r) { return r.json(); });
+}
+// Gửi một thay đổi lên máy chủ rồi lấy lại danh sách mới nhất
+function dongBo(du) {
+  if (!MAY_CHU) return Promise.resolve();
+  return goiMay(du).then(function (r) {
+    if (r.canDN) { dangXuat(); return bao(r.loi); }
+    if (r.ds) { DS = r.ds; LA_CHU = r.chu; manHinh(true, r.ten); ve(); }
+    if (r.loi) bao(r.loi);
+    else if (du.viec === 'nap') bao('Đã nạp thêm ' + r.them + ' người.');
+  }, function () { bao('MẤT MẠNG: thay đổi vừa rồi có thể chưa lưu. Bấm Tải lại để kiểm.'); });
+}
+function manHinh(vao, ten) {
+  $('dn').hidden = vao; $('thanh').hidden = !vao; document.querySelector('main').hidden = !vao;
+  if (ten) $('aiDay').textContent = 'Đang dùng: ' + ten;
+  $('dotMoi').hidden = !LA_CHU;
+  $('xuat').closest('section').hidden = !LA_CHU;
+  $('xuat').closest('section').querySelector('small').textContent = 'Danh sách lưu trong bảng tính Google. Bản sao lưu dùng để cất giữ riêng.';
+}
+function dangXuat() { TK = null; DS = []; localStorage.removeItem(KHOA + '_tk'); manHinh(false); ve(); }
+
+// Mã chat lấy từ link; null nếu không phải link Facebook, '' nếu là FB nhưng không suy ra được
+function maChat(link) {
+  var u;
+  try { u = new URL(/^https?:\/\//i.test(link) ? link : 'https://' + link); } catch (e) { return null; }
+  if (!/(^|\.)(facebook\.com|fb\.com|messenger\.com|m\.me)$/i.test(u.hostname)) return null;
+  var p = u.pathname.split('/').filter(Boolean);
+  if (p[0] === 'profile.php') return u.searchParams.get('id') || '';
+  if (p[0] === 'people') return p[2] || '';
+  if (p[0] === 'messages') return p[p.indexOf('t') + 1] || '';
+  if (p[0] === 't') return p[1] || '';
+  if (!p[0] || /^(share|groups|pages|watch|reel|photo|story\.php|permalink\.php)$/i.test(p[0])) return '';
+  return p[0];
+}
+function linkChat(c) {
+  var m = maChat(c.link);
+  return m ? 'https://www.facebook.com/messages/t/' + encodeURIComponent(m) : (/^https?:/i.test(c.link) ? c.link : 'https://' + c.link);
+}
+function luu() { if (!MAY_CHU) localStorage.setItem(KHOA, JSON.stringify(DS)); }
+function bao(s) { $('bao').textContent = s; $('bao').style.display = 'block'; clearTimeout(bao.t); bao.t = setTimeout(function () { $('bao').style.display = 'none'; }, 3500); }
+function el(the, chu, lop) { var e = document.createElement(the); if (chu) e.textContent = chu; if (lop) e.className = lop; return e; }
+function nut(chu, fn, lop) { var b = el('button', chu, lop); b.onclick = fn; return b; }
+function chepChu(s) { return navigator.clipboard.writeText(s); }
+
+var DANG = null; // người đang mở chat
+function dangHien() {
+  var loc = $('loc').value, q = $('tim').value.toLowerCase();
+  return DS.filter(function (c) { return (loc === '' || c.nhom == loc) && (c.ten + ' ' + c.ghi).toLowerCase().indexOf(q) >= 0; });
+}
+// Số ngày (theo lịch) từ lần nhắn gần nhất; null nếu chưa nhắn
+function soNgay(c) {
+  var l = c.lan || c.gui;
+  return l ? Math.round((new Date().setHours(0, 0, 0, 0) - new Date(l).setHours(0, 0, 0, 0)) / 864e5) : null;
+}
+function moiNhan(c) { var n = soNgay(c); return n !== null && n < +$('cach').value; }
+function danhDau(c, daGui) {
+  if (daGui) { c.truoc = c.lan || ''; c.gui = c.lan = new Date().toISOString(); }
+  else { c.gui = ''; c.lan = c.truoc || ''; }
+  luu();
+  dongBo({ viec: 'gui', id: c.id, daGui: daGui });
+}
+// Xưng hô. 'không' = giữ nguyên tên. Chỉ liệt kê tên hầu như một giới; Trúc, Anh, Linh, Hà... cố ý bỏ để người chọn.
+var XH = ['anh', 'chị', 'a/c', 'không'], XH_CHON = '', XH_TAY = false;
+var TEN_NU = 'lan hoa hương huệ trang thảo nhung thủy thuỷ hằng nga yến oanh diễm trinh vy ngân nhi quỳnh huyền loan phượng đào mai cúc trâm thư vân tuyết liên thu thắm duyên kiều ly hân'.split(' ');
+var TEN_NAM = 'hùng dũng cường tuấn hoàng huy đức long thắng quân trung kiên tiến mạnh vũ sơn phong đạt khoa nghĩa tùng quang hiếu thịnh toàn tài'.split(' ');
+var HO = 'nguyễn trần lê phạm huỳnh phan võ đặng bùi đỗ hồ ngô dương lý đinh trịnh đoàn'.split(' ');
+var DA_XUNG = /^(anh|chị|cô|chú|bác|bạn|em|a\/c)\s/i;
+// Trả về 'anh' | 'chị' | '' (không chắc)
+function doanXH(ten, link) {
+  var t = ten.normalize('NFC').toLowerCase().trim().split(/\s+/).filter(Boolean);
+  var dau = t.length > 1 && (t[0] === 'anh' ? 'anh' : t[0] === 'chị' ? 'chị' : '');
+  if (dau) return dau;
+  if (t.slice(1, -1).indexOf('thị') >= 0) return 'chị';
+  if (t.slice(1, -1).indexOf('văn') >= 0) return 'anh';
+  var goi = t.length > 1 && HO.indexOf(t[t.length - 1]) >= 0 ? t[0] : t[t.length - 1];
+  if (TEN_NU.indexOf(goi) >= 0) return 'chị';
+  if (TEN_NAM.indexOf(goi) >= 0) return 'anh';
+  // link không có dấu nên chỉ tin chữ đệm "thi" / "van" nằm giữa
+  var m = (maChat(link) || '').toLowerCase().split('.').filter(function (x) { return /^[a-z]+$/.test(x); }).slice(1, -1);
+  return m.indexOf('thi') >= 0 ? 'chị' : m.indexOf('van') >= 0 ? 'anh' : '';
+}
+function goiTen(c) { return !c.xh || c.xh === 'không' || DA_XUNG.test(c.ten) ? c.ten : c.xh + ' ' + c.ten; }
+function veXH() {
+  [].forEach.call($('xh').querySelectorAll('button'), function (b) { b.className = b.dataset.v === XH_CHON ? 'chon' : ''; });
+}
+function tuDoan() {
+  if (!$('ten').value || !$('link').value) XH_TAY = false; // xoá ô để gõ người khác thì đoán lại
+  if (XH_TAY) return;
+  var ten = $('ten').value, link = $('link').value;
+  XH_CHON = doanXH(ten, link); veXH();
+  $('xhGhi').textContent = XH_CHON ? 'Máy đoán "' + XH_CHON + '". Sai thì bấm nút khác.' : (ten || link ? 'Máy không chắc, anh bấm chọn giúp.' : 'Gõ tên hoặc dán link, máy đoán được thì tự chọn.');
+}
+function datXH(v, tay) { XH_CHON = v; XH_TAY = tay; veXH(); }
+
+function moChat(c) {
+  DANG = c.id;
+  var t = $('tin').value.split('{ten}').join(goiTen(c));
+  if (t) chepChu(t).then(function () { bao('Đã chép tin cho ' + goiTen(c) + '. Sang ô chat bấm Ctrl+V.'); }, function () { bao('Không chép được, bôi đen chữ rồi Ctrl+C.'); });
+  window.open(linkChat(c), 'chatfb');
+  if (maChat(c.link) === '') bao('Link này không mở thẳng chat được: bấm nút Nhắn tin trên trang.');
+  ve();
+}
+function nguoiKe(c) {
+  var h = dangHien(), i = h.map(function (x) { return x.id; }).indexOf(c.id);
+  return h.slice(i + 1).concat(h.slice(0, Math.max(i, 0))).find(function (x) { return !x.gui && !moiNhan(x); });
+}
+function xongVaKe(c) {
+  danhDau(c, true);
+  var k = nguoiKe(c);
+  if (k) return moChat(k);
+  DANG = null; ve(); bao('Hết người cần nhắn trong mục này.');
+}
+
+function ve() {
+  var box = $('ds'), hien = dangHien();
+  $('dem').textContent = hien.length + ' người · ' + hien.filter(function (c) { return c.gui; }).length + ' đã gửi';
+  box.textContent = '';
+  if (!hien.length) box.append(el('small', 'Chưa có ai trong mục này.'));
+  hien.forEach(function (c) {
+    var the = el('div', '', 'the' + (c.gui ? ' xong' : '') + (c.id === DANG ? ' dang' : '')), dau = el('div', '', 'hang'), duoi = el('div', '', 'hang');
+    dau.append(el('b', goiTen(c)), el('span', NHOM[c.nhom], 'nhan k' + c.nhom), el('small', c.ghi));
+    var n = soNgay(c);
+    if (n !== null) dau.append(el('small', 'Nhắn gần nhất: ' + new Date(c.lan || c.gui).toLocaleDateString('vi-VN') + (n ? ' (' + n + ' ngày trước)' : ' (hôm nay)') + (c.aiNhan ? ' · ' + c.aiNhan : ''), moiNhan(c) ? 'moi' : ''));
+    var o = el('input'); o.type = 'checkbox'; o.checked = !!c.gui; o.onchange = function () { danhDau(c, o.checked); ve(); };
+    var nhan = el('label'); nhan.append(o, ' Đã gửi');
+    duoi.append(
+      nut('① Chép chữ & mở chat', function () { moChat(c); }, 'chinh'),
+      nhan,
+      nut('Sửa', function () { $('ten').value = c.ten; $('link').value = c.link; $('nhom').value = c.nhom; $('ghi').value = c.ghi; $('them').dataset.id = c.id; datXH(c.xh || '', !!c.xh); tuDoan(); scrollTo(0, 0); }),
+      LA_CHU ? nut('Xoá', function () { if (confirm('Xoá ' + c.ten + ' khỏi sổ?')) { DS = DS.filter(function (x) { return x !== c; }); luu(); ve(); dongBo({ viec: 'xoa', id: c.id }); } }) : ''
+    );
+    if (!c.xh && !DA_XUNG.test(c.ten)) {
+      var hoi = el('div', '', 'hang'); hoi.append(el('small', 'Chọn xưng hô:', 'moi'));
+      XH.forEach(function (v) { hoi.append(nut(v, function () { c.xh = v; luu(); ve(); dongBo({ viec: 'luu', khach: c }); })); });
+      the.append(hoi);
+    }
+    if (c.id === DANG && !c.gui) duoi.prepend(nut('✓ Gửi xong, người kế', function () { xongVaKe(c); }, 'ke'));
+    the.append(dau, duoi); box.append(the);
+  });
+}
+
+NHOM.forEach(function (n, i) { $('nhom').add(new Option(n, i)); });
+$('loc').add(new Option('Tất cả', ''));
+NHOM.forEach(function (n, i) { $('loc').add(new Option(n, i)); });
+$('loc').onchange = $('tim').oninput = ve;
+XH.forEach(function (v) { var b = nut(v, function () { datXH(v, true); $('xhGhi').textContent = v === 'không' ? 'Giữ nguyên tên, không thêm gì.' : 'Tin sẽ gọi "' + v + ' …".'; }); b.type = 'button'; b.dataset.v = v; $('xh').append(b); });
+$('ten').oninput = $('link').oninput = tuDoan;
+
+$('them').onclick = function () {
+  var id = this.dataset.id, ten = $('ten').value.trim(), link = $('link').value.trim(), m = maChat(link);
+  if (!ten) return bao('Chưa nhập tên.');
+  if (m === null) return bao('Link phải là link Facebook hoặc Messenger.');
+  var trung = DS.find(function (c) { return c.id !== id && (c.link === link || (m && maChat(c.link) === m)); });
+  if (trung) return bao('Link này đã lưu cho ' + trung.ten + '.');
+  if (!XH_CHON && !DA_XUNG.test(ten)) return bao('Chọn xưng hô trước: anh, chị, a/c hoặc không.');
+  var c = DS.find(function (x) { return x.id === id; });
+  if (!c) { c = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), gui: '' }; DS.unshift(c); }
+  c.xh = XH_CHON; c.ten = ten; c.link = link; c.nhom = +$('nhom').value; c.ghi = $('ghi').value.trim();
+  delete this.dataset.id; $('ten').value = $('link').value = $('ghi').value = ''; XH_TAY = false; tuDoan(); luu(); ve(); bao('Đã lưu ' + ten + '.'); dongBo({ viec: 'luu', khach: c });
+};
+
+$('tin').value = localStorage.getItem(KHOA + '_tin') || 'Dạ {ten} sắp hết cát chưa ạ? Cần thì {ten} nhắn em số bao, em lên đơn giao như lần trước.';
+$('cach').value = localStorage.getItem(KHOA + '_cach') || 7;
+$('cach').oninput = function () { localStorage.setItem(KHOA + '_cach', this.value); ve(); };
+$('tin').oninput = function () { localStorage.setItem(KHOA + '_tin', this.value); };
+$('anh').onchange = async function () {
+  ANH = null; $('xem').hidden = $('chepAnh').hidden = true;
+  if (!this.files[0]) return;
+  try {
+    var bm = await createImageBitmap(this.files[0]), cv = el('canvas'); cv.width = bm.width; cv.height = bm.height;
+    cv.getContext('2d').drawImage(bm, 0, 0);
+    ANH = await new Promise(function (r) { cv.toBlob(r, 'image/png'); });
+    $('xem').src = URL.createObjectURL(ANH); $('xem').hidden = $('chepAnh').hidden = false;
+  } catch (e) { bao('Không đọc được ảnh này.'); }
+};
+$('chepAnh').onclick = function () {
+  navigator.clipboard.write([new ClipboardItem({ 'image/png': ANH })]).then(
+    function () { bao('Đã chép ảnh. Sang ô chat bấm Ctrl+V.'); },
+    function () { bao('Không chép được ảnh, hãy kéo file ảnh vào ô chat.'); });
+};
+$('dotMoi').onclick = function () { if (confirm('Bỏ hết dấu "Đã gửi" của mọi người?')) { DS.forEach(function (c) { c.lan = c.lan || c.gui; c.gui = ''; }); DANG = null; luu(); ve(); dongBo({ viec: 'dotMoi' }); } };
+
+$('xuat').onclick = function () {
+  var a = el('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(DS, null, 1)], { type: 'application/json' }));
+  a.download = 'so-lien-he-' + new Date().toISOString().slice(0, 10) + '.json'; a.click();
+};
+$('nap').onchange = async function () {
+  try {
+    var moi = JSON.parse(await this.files[0].text());
+    var ok = moi.filter(function (c) { return c && typeof c.id === 'string' && typeof c.ten === 'string' && typeof c.link === 'string' && maChat(c.link) !== null && NHOM[c.nhom]; });
+    if (MAY_CHU) { this.value = ''; return dongBo({ viec: 'nap', ds: ok }); }
+    var co = new Set(DS.map(function (c) { return c.id; })), them = ok.filter(function (c) { return !co.has(c.id); });
+    them.forEach(function (c) { c.ghi = String(c.ghi || ''); c.xh = XH.indexOf(c.xh) >= 0 ? c.xh : ''; });
+    DS = DS.concat(them); luu(); ve(); bao('Đã nạp thêm ' + them.length + ' người.');
+  } catch (e) { bao('File sao lưu không đọc được.'); }
+  this.value = '';
+};
+$('dn').onsubmit = function (e) {
+  e.preventDefault();
+  TK = { ten: $('dnTen').value.trim(), mk: $('dnMk').value.trim() };
+  localStorage.setItem(KHOA + '_tk', JSON.stringify(TK)); $('dnMk').value = '';
+  bao('Đang vào...'); dongBo({ viec: 'ds' });
+};
+$('thoat').onclick = dangXuat;
+$('taiLai').onclick = function () { dongBo({ viec: 'ds' }); };
+ve();
+if (MAY_CHU) {
+  manHinh(false);
+  if (TK) dongBo({ viec: 'ds' });
+  // quay lại trang thì lấy bản mới, để thấy người khác vừa nhắn ai
+  addEventListener('focus', function () { if (TK) dongBo({ viec: 'ds' }); });
+}
+</script>
+</body></html>
